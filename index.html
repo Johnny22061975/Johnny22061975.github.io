@@ -2549,7 +2549,7 @@ var ALCATS=[['F','Frühschicht'],['S','Spätschicht'],['N','Nachtschicht'],['TD'
 function alNat(){ return !!(window.FPNative&&window.FPNative.setAlarms); }
 function alCfg(){ try{ return JSON.parse(String(window.FPNative.alarmCfg()||'{}'))||{}; }catch(e){ return {}; } }
 function alCat(k){ var m=/^sh_.+_\d{4}-\d{2}-\d{2}_([A-Z]+)/.exec(k); return m?m[1]:/^bin_/.test(k)?'bin':/^bd_/.test(k)?'bd':'ev'; }
-function alSync(){ if(!alNat()||!S.events) return; try{ var now=Date.now(), me=S.me&&!isGenName(S.me)?S.me:null;
+function alSync(){ if(!alNat()||!S.events||!natReady()) return; try{ var now=Date.now(), me=S.me&&!isGenName(S.me)?S.me:null;
     var it=me?pushPlan().filter(function(x){ return x.al&&x.at>now-60000&&x.at<now+8*86400000&&(!x.to.length||x.to.indexOf(me)>-1); }).map(function(x){ return {k:x.k,at:x.at,t:x.t,b:x.b,c:alCat(x.k)}; }).sort(function(a,b){ return a.at-b.at; }).slice(0,40):[];
     var p=(typeof WX!=='undefined'&&WX.d&&WX.d.pos)?WX.d.pos:null, js=JSON.stringify({items:it,wx:p?{lat:+(+p.lat).toFixed(3),lon:+(+p.lon).toFixed(3),place:String(WX.d.place||'')}:null,me:me?pname(me):''});
     if(js!==S.alLast){ S.alLast=js; window.FPNative.setAlarms(js); } }catch(e){} }
@@ -2813,7 +2813,7 @@ document.addEventListener('click',function(e){ var t=e.target.closest('[data-a="
 document.addEventListener('change',function(e){ var el=e.target; if(!el||!el.dataset||!el.dataset.hr) return; e.stopImmediatePropagation(); var C=JSON.parse(JSON.stringify(hrCfg())), k=el.dataset.k, c=C[k]=C[k]||{pause:30};
   if(el.dataset.hr==='on') c.on=el.checked; else if(el.dataset.hr==='offcount') c.offcount=el.checked; else if(el.dataset.hr==='pause') c.pause=Math.max(0,Math.min(120,parseInt(el.value,10)||0)); else c.soll=String(el.value||'').slice(0,6);
   hrSave(C); renderSheet(); },true);
-var APPVER='27.11.2026 · 23:58';
+var APPVER='28.11.2026 · 20:40';
 // fb.js immer passend zur App-Version laden (sonst bleibt eine alte fb.js im Zwischenspeicher hängen)
 (function(){ try{ var s=document.createElement('script'); s.type='module'; s.src='fb.js?v='+encodeURIComponent(APPVER); document.head.appendChild(s); }catch(e){} })();
 
@@ -3812,7 +3812,7 @@ function connect(store){
       if(c==='notes'||c==='chats'){ // Chat gibt es nicht mehr: ein Administrator löscht alle alten Nachrichten und Chats endgültig
         S[c]=[]; S.chatRaw=S.chatRaw||{}; S.chatRaw[c]=rows; chatPurge(); return; }
       if(c==='shifts'){ S.shifts={}; rows.forEach(function(r){ S.shifts[r.id]=r; }); } else S[c]=rows;
-      S.loaded[c]=true;
+      S.loaded[c]=true; if(c==='events'||c==='shifts'||c==='settings') setTimeout(function(){ try{ nativeSync(); alSync(); }catch(e){} },400);
       if(c==='settings'){ applySettings(rows); try{ locInit(); if(S.tab==='map'){ mapDraw(); mapShareUI(); mapFamUI(); } }catch(e){} }
       if((c==='shop'||c==='settings')&&S.loaded.shop&&S.loaded.settings) setTimeout(function(){ try{ kAutoShop(); }catch(e){} },2500);
       if(c==='settings'&&S.tab==='notes'&&S.chatOpen){ try{ renderNotes(); }catch(e){} }
@@ -4006,8 +4006,12 @@ function pushSync(){ alSync(); if(!S.store||!S.fbUser||!window.FP_PUSH) return;
     if(js!==cur&&js!==pushLast&&(!row||row.day!==t0||(S.lastEdit||0)>(row.ts||0)||(row.ts||0)<Date.now()-6*3600000)){ pushLast=js; S.store.set('settings','pushplan',{items:it,day:t0,ts:Date.now(),by:S.me||''}); } }catch(e){}
   var cfg=pushRows().pushcfg; if(lsGet('pushid')&&cfg&&cfg.vapid&&(!pushInit||lsGet('pushme')!==(S.me||''))){ pushInit=true; pushEnable(false); } }
 setInterval(pushSync,60000); setTimeout(pushSync,8000);
-function nativeSync(){ try{ if(!window.FPNative||!S.events) return; var t=ymd(new Date()), me=S.me, arr=[]; S.events.forEach(function(ev){ if(!occursOn(ev,t)) return; if(ev.who&&ev.who.length&&me&&ev.who.indexOf(me)<0) return; arr.push({t:ev.start||'',n:ev.title||(CAT[ev.cat]||CAT.sonst).l}); }); arr.sort(function(x,y){ return (x.t||'99').localeCompare(y.t||'99'); }); var js=JSON.stringify({d:t,e:arr.slice(0,8)}); if(js!==S.natLast){ S.natLast=js; window.FPNative.setToday(js); } nativeMonths(); }catch(e){} }
-function nativeMonths(){ try{ if(!window.FPNative||!window.FPNative.setMonths||!S.events) return; var cs=getComputedStyle(document.documentElement), col=function(v){ return (cs.getPropertyValue(v)||'').trim(); },
+// Erst ans Widget/Handy schicken, wenn die Daten wirklich geladen sind (sonst kurz leerer Stand beim Öffnen)
+var NAT_T0=Date.now();
+function natReady(){ var L=S.loaded||{}; if(!(L.events&&L.shifts&&L.settings)) return false;
+  var empty=!(S.events&&S.events.length)&&!Object.keys(S.shifts||{}).length; return !empty||Date.now()-NAT_T0>30000; }
+function nativeSync(){ try{ if(!window.FPNative||!S.events||!natReady()) return; var t=ymd(new Date()), me=S.me, arr=[]; S.events.forEach(function(ev){ if(!occursOn(ev,t)) return; if(ev.who&&ev.who.length&&me&&ev.who.indexOf(me)<0) return; arr.push({t:ev.start||'',n:ev.title||(CAT[ev.cat]||CAT.sonst).l}); }); arr.sort(function(x,y){ return (x.t||'99').localeCompare(y.t||'99'); }); var js=JSON.stringify({d:t,e:arr.slice(0,8)}); if(js!==S.natLast){ S.natLast=js; window.FPNative.setToday(js); } nativeMonths(); }catch(e){} }
+function nativeMonths(){ try{ if(!window.FPNative||!window.FPNative.setMonths||!S.events||!natReady()) return; var cs=getComputedStyle(document.documentElement), col=function(v){ return (cs.getPropertyValue(v)||'').trim(); },
     act=activePeople().filter(function(k){ return !isGenName(k); }), mf=monthFilter(), today=ymd(new Date()), td=parse(today), out=[];
   for(var off=0;off<=12;off++){ var f=ymd(new Date(td.getFullYear(),td.getMonth()+off,1)), dim=new Date(td.getFullYear(),td.getMonth()+off+1,0).getDate(), st=addDays(f,-weekday(f)), wk=Math.ceil((weekday(f)+dim)/7), days=[];
     var dcs=[]; for(var i=0;i<wk*7;i++){ dcs.push(dayCell(addDays(st,i),act,mf)); }
