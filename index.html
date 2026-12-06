@@ -1,4 +1,4 @@
-<!doctype html><html translate="no" class="notranslate"><head>
+<!doctype html><html lang="de" translate="no" class="notranslate"><head>
 <meta name="google" content="notranslate"><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}.visbtn{position:relative;display:inline-flex;align-items:center;gap:6px;margin-left:16px;padding:4px 10px;border-radius:999px;font:600 12px var(--f-body);line-height:1.2;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink-2);cursor:pointer;white-space:nowrap;vertical-align:middle}.visbtn input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.visbtn i{width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--ink) 35%,transparent)}.visbtn:has(input:checked){background:color-mix(in srgb,#2fb36b 28%,transparent);color:var(--ink)}.visbtn:has(input:checked) i{background:#2fb36b;box-shadow:0 0 6px #2fb36b}.visbtn:has(input:focus-visible){outline:2px solid var(--ink-2);outline-offset:2px}
 </style><style>.emo{width:1.35em;height:1.35em;vertical-align:-.3em;display:inline-block;object-fit:contain}
 </style>
@@ -23,6 +23,31 @@
 })();
 </script>
 <style>#mapCanvas.maplocked,#mapCanvas.maplocked *{touch-action:pan-y!important}#mapCanvas{position:relative}#mapCanvas.maplocked::after{content:'Tippen, um die Karte zu bewegen';position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:900;background:rgba(0,0,0,.6);color:#fff;font-size:13px;padding:5px 12px;border-radius:14px;pointer-events:none;white-space:nowrap}
+</style>
+<style id="uxcss">
+/* Schmale Bildschirme, große Schrift, Lupe: nichts darf über den Rand laufen */
+html,body{max-width:100%;overflow-x:hidden}
+.sheet{grid-template-columns:minmax(0,1fr)}
+.sheet>*,.sheet .fld,.sheet .panel,.sheet .hint,.sheet .lbl{min-width:0;max-width:100%}
+.chips,.btns,.lockrow,.prow{flex-wrap:wrap;min-width:0}
+.prow>*{min-width:0}.prow input[type=text]{flex:1 1 70px!important;width:auto!important}html.uxz .prow{flex-wrap:wrap!important}
+.chip,.btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.mrow{min-width:0;max-width:100%}.mrow .mt,.mrow .ms{min-width:0;overflow-wrap:anywhere}
+.sh-h{min-width:0}.sh-h h2{min-width:0;overflow-wrap:break-word;hyphens:auto}html.uxz .sh-h h2{font-size:17px}
+html.uxz .chips{flex-wrap:wrap!important;overflow-x:visible!important}
+html.uxz .top .status,html.uxz .top .kwt{display:none!important}html.uxz .top .brand{min-width:0;overflow-wrap:anywhere}html.uxz .seg{min-width:0;max-width:100%}html.uxz .seg button{min-width:0;padding-left:8px;padding-right:8px}
+.tabrow{min-width:0;flex-wrap:wrap}.tabrow>span{min-width:0;flex:1 1 120px;overflow-wrap:anywhere}
+.hint,.lbl,p,li,label{overflow-wrap:anywhere}
+input,select,textarea{max-width:100%;min-width:0}
+img,svg,canvas,video{max-width:100%}
+/* Gut lesbar */
+html.uxbig .btn,html.uxbig .chip,html.uxbig .mrow,html.uxbig #nav button{min-height:48px}
+html.uxbig .chips{gap:10px}html.uxbig .btns{gap:10px}html.uxbig .chip{padding:10px 14px}html.uxbig .btn{padding:12px 16px}
+html.uxbig input[type=checkbox]{width:26px;height:26px}
+html.uxhc{--ink-2:var(--ink)}html.uxhc .hint,html.uxhc small,html.uxhc .ms{color:var(--ink)!important;opacity:1!important}
+html.uxhc .chip,html.uxhc .btn,html.uxhc .mrow,html.uxhc input,html.uxhc select,html.uxhc textarea{border:2px solid var(--ink)!important}
+html.uxhc body{font-weight:500}
+.uxbox .chips{margin:4px 0 8px}
 </style>
 </head><body>
 <title>Familien-Planer</title>
@@ -759,7 +784,7 @@ function pname(k){ return (S.people[k]&&S.people[k].name)||k; }
 function activePeople(){ var a=PEOPLE.filter(function(k){ return S.people[k].active; }); if(!a.length) return [PEOPLE[0]]; if(S.me&&a.indexOf(S.me)>0){ a=[S.me].concat(a.filter(function(k){ return k!==S.me; })); } return a; }
 function findRow(rows,id){ var r=null; rows.forEach(function(x){ if(x.id===id) r=x; }); return r; }
 function applySettings(rows){
-  S.settingsRows={}; rows.forEach(function(r){ S.settingsRows[r.id]=r; }); S.settingsReady=true; meAuto(); setTimeout(function(){ meAuto(); locWatch(); chatPurge(); devReport(); },0);
+  S.settingsRows={}; rows.forEach(function(r){ S.settingsRows[r.id]=r; }); S.settingsReady=true; try{ uxApply(); }catch(e){} meAuto(); setTimeout(function(){ meAuto(); locWatch(); chatPurge(); devReport(); },0);
   setTimeout(function(){ if(S.me&&!(S.settingsRows||{})['look_'+S.me]&&S.fbUser) lookBackup(); else lookRestore(); },0);
   var scl=findRow(rows,'schoolcal'); S.schoolCal=(scl&&scl.m&&typeof scl.m==='object')?scl.m:{};
   var rof=findRow(rows,'roworder'); S.rowOrd=(rof&&rof.p&&typeof rof.p==='object')?rof.p:{};
@@ -971,6 +996,15 @@ function renderNav(){ var nav=$('#nav'); if(!nav) return; var hid=tabHidden();
   nav.querySelectorAll('button[data-t]').forEach(function(x){ var t=x.dataset.t; x.classList.toggle('hidetab',t!=='cal'&&hid.indexOf(t)>-1); if(t===S.tab) x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current'); });
   if(S.tab!=='cal'&&(hid.indexOf(S.tab)>-1||(/^c_/.test(S.tab)&&!(S.ctabs||[]).some(function(c){ return 'c_'+c.id===S.tab; })))){ S.tab='cal'; renderTabs(); }
   applyNav(); paintTabs(); }
+var UXZ=[1,1.15,1.3];
+function uxGet(k){ var r=(S.settingsRows||{})['ux_'+(k||S.me)]; if(r) return {fs:+r.fs||0,big:!!r.big,hc:!!r.hc}; if(!k){ try{ var l=JSON.parse(lsGet('uxl')||'null'); if(l) return {fs:+l.fs||0,big:!!l.big,hc:!!l.hc}; }catch(e){} } return {fs:0,big:false,hc:false}; }
+function uxApply(){ var u=uxGet(), h=document.documentElement; try{ lsSet('uxl',JSON.stringify(u)); }catch(e){} h.classList.toggle('uxbig',u.big); h.classList.toggle('uxhc',u.hc); h.classList.toggle('uxz',u.fs>0); var z=UXZ[u.fs]||1; if(h.style.zoom!==String(z)){ h.style.zoom=z===1?'':String(z); try{ if(S.tab==='map') setTimeout(function(){ try{ mapDraw(); }catch(e){} },200); }catch(e){} } }
+function uxSet(k,ch){ k=k||S.me; var u=Object.assign(uxGet(k),ch), o={fs:u.fs,big:u.big,hc:u.hc,ts:Date.now(),by:S.me||''}; if(!k){ try{ lsSet('uxl',JSON.stringify(u)); }catch(e){} uxApply(); return; } S.settingsRows=S.settingsRows||{}; S.settingsRows['ux_'+k]=Object.assign({id:'ux_'+k},o); saveSettings('ux_'+k,o); if(k===S.me) uxApply(); if(k!==S.me) toast(pname(k)+': gespeichert. Gilt sofort auf ihrem bzw. seinem Handy.'); }
+function uxHTML(k){ var u=uxGet(k), ka=k?' data-k="'+esc(k)+'"':'';
+  return '<div class="uxbox"><span class="lbl">Schriftgröße</span><div class="chips">'+[['0','Normal'],['1','Groß'],['2','Sehr groß']].map(function(o){ return '<button type="button" class="chip" data-a="uxfs"'+ka+' data-v="'+o[0]+'" aria-pressed="'+(String(u.fs)===o[0])+'">'+o[1]+'</button>'; }).join('')+'</div>'
+   +'<div class="chips"><button type="button" class="chip" data-a="uxbig"'+ka+' aria-pressed="'+u.big+'">Große Knöpfe</button><button type="button" class="chip" data-a="uxhc"'+ka+' aria-pressed="'+u.hc+'">Starker Kontrast</button></div></div>'; }
+function uxAdmHTML(){ if(!isAdm()) return ''; var ppl=activePeople().filter(function(k){ return !isGenName(k)&&k!==S.me; }); if(!ppl.length) return '';
+  return '<div style="margin-top:10px"><b class="bpt">👓 Gut lesbar für andere</b><p class="hint">Für ältere Familienmitglieder: hier einstellen, ihr Handy übernimmt es sofort.</p><div class="chips">'+ppl.map(function(k){ return '<button type="button" class="chip" style="--pc:var(--p-'+k+')" data-a="uxfor" data-k="'+k+'" aria-pressed="'+(S.uxFor===k)+'"><i class="pd"></i>'+esc(pname(k))+'</button>'; }).join('')+'</div>'+(S.uxFor&&ppl.indexOf(S.uxFor)>-1?uxHTML(S.uxFor):'')+'</div>'; }
 function ctPriv(c){ return !!c&&Array.isArray(c.pv); }
 function ctSees(c){ if(!ctPriv(c)) return true; if(!S.me) return false; if(!c.owner||c.owner===S.me||c.pv.indexOf(S.me)>-1) return true; return isAdm()&&!isAdm(c.owner); }
 function ctName(c){ return ctSees(c)?(ctPriv(c)?'🔒 ':'')+c.name:'🔒 Privater Tab von '+pname(c.owner); }
@@ -2550,7 +2584,7 @@ function adminHTML(){ if(!S.me||!isAdm()) return ''; var ppl=activePeople().filt
     +'<p class="hint">„Immer ✓“ heißt: Das Teilen startet auch bei geschlossener App. Bei „Immer ✗“ muss die Person einmal in ihrer App unter Menü → Familie auf „Standort Immer erlauben“ tippen. Die Person sieht auf ihrem Handy, ob sie sichtbar ist, und bekommt eine Meldung. Ist ihre App gerade zu, startet das Teilen, sobald das Handy es erlaubt, sonst beim nächsten Öffnen.</p></div>';
   h+='<div class="fld"><span class="lbl">Google-Konten</span>'+(acc.length?acc.map(function(a){ return '<div class="tabrow" style="gap:8px"><span style="min-width:0;overflow-wrap:anywhere;font-size:14px">'+esc(a.mail||a.nm||('Konto …'+a.uid.slice(-4)))+'</span><select data-admacct="'+esc(a.uid)+'" style="width:auto"><option value="">– niemand –</option>'+ppl.map(function(k){ return '<option value="'+k+'"'+(a.k===k?' selected':'')+'>'+esc(pname(k))+'</option>'; }).join('')+'</select></div>'; }).join(''):'<p class="hint">Noch keine Konten.</p>')
     +'<p class="hint">Wer sich zum ersten Mal mit Google anmeldet, wählt einmal aus, wer er ist. Danach ist das fest. Hier kannst du es ändern; „niemand“ lässt die Person beim nächsten Öffnen neu wählen.</p></div>';
-  return h+'</div>'; }
+  return h+uxAdmHTML()+'</div>'; }
 function remPrefHTML(){ if(!S.remOpen) return '<button type="button" class="mrow" data-a="remopen" data-v="1" style="margin:0 0 12px"><span class="mi">'+imgIc('bell',26)+'</span><span class="mt">So werde ich erinnert</span><span class="ms">'+(S.me&&!isGenName(S.me)?'antippen zum Einstellen':'')+'</span></button>';
   var h='<div class="panel" style="margin:0 0 12px"><b class="bpt">🔔 So werde ich erinnert</b>';
   if(!S.me||isGenName(S.me)) return h+'<p class="hint">Bitte zuerst unter Menü → „Familie“ → „Wer bist du?“ auswählen, wer dieses Handy benutzt. Jede Person stellt das hier für sich selbst ein.</p></div>';
@@ -2841,7 +2875,7 @@ document.addEventListener('click',function(e){ var t=e.target.closest('[data-a="
 document.addEventListener('change',function(e){ var el=e.target; if(!el||!el.dataset||!el.dataset.hr) return; e.stopImmediatePropagation(); var C=JSON.parse(JSON.stringify(hrCfg())), k=el.dataset.k, c=C[k]=C[k]||{pause:30};
   if(el.dataset.hr==='on') c.on=el.checked; else if(el.dataset.hr==='offcount') c.offcount=el.checked; else if(el.dataset.hr==='pause') c.pause=Math.max(0,Math.min(120,parseInt(el.value,10)||0)); else c.soll=String(el.value||'').slice(0,6);
   hrSave(C); renderSheet(); },true);
-var APPVER='06.12.2026 · 22:03';
+var APPVER='06.12.2026 · 22:34';
 // fb.js immer passend zur App-Version laden (sonst bleibt eine alte fb.js im Zwischenspeicher hängen)
 (function(){ try{ var s=document.createElement('script'); s.type='module'; s.src='fb.js?v='+encodeURIComponent(APPVER); document.head.appendChild(s); }catch(e){} })();
 
@@ -3169,6 +3203,7 @@ function settingsSheetHTML(){
   var langBlock=pg!=='familie'?'':'<div class="fld"><span class="lbl">Sprache</span><div class="chips" data-noi18n>'+(window.FP_LANGS||[]).map(function(o){ return '<button type="button" class="chip" data-a="lang" data-v="'+o[0]+'" aria-pressed="'+(window.FP_LANG===o[0])+'">'+o[1]+'</button>'; }).join('')+'</div><p class="hint">Gilt nur für dieses Gerät. Eigene Einträge wie Termine und Nachrichten werden nicht übersetzt.</p></div>';
   var meBlock=pg==='familie'?meBlockHTML():'';
   if(lockable) body='<div class="lockrow"><button type="button" class="btn sm'+(locked?'':' pri')+'" data-a="lookedit" data-v="'+(locked?'1':'')+'" aria-label="'+(locked?'Einstellungen ändern':'Speichern und sperren')+'">'+(locked?'Ändern':'Speichern')+'</button></div><fieldset class="lockfs"'+(locked?' disabled':'')+'>'+body+'</fieldset>';
+  if(pg==='darst') body='<div class="panel" style="margin:0 0 12px"><b class="bpt">👓 Gut lesbar</b><p class="hint">Größere Schrift, größere Knöpfe und kräftigere Farben. Gilt für dein Handy. Auch mit großer Schrift passt alles auf den Bildschirm.</p>'+uxHTML('')+'</div>'+body;
   if(meBlock) body=langBlock+meBlock+adminHTML()+remPrefHTML()+alarmRowHTML()+body;
   return shHead(title)+body;
 }
@@ -3388,6 +3423,10 @@ document.addEventListener('click',function(e){
     case 'ctreq': if(S.me) ctUpd(t.dataset.id,function(o){ o.req=(o.req||[]).filter(function(r){ return r.k!==S.me; }).concat([{k:S.me,ts:Date.now()}]).slice(-8); }); toast('Anfrage gesendet.'); break;
     case 'ctok': ctUpd(t.dataset.id,function(o){ o.pv=Array.isArray(o.pv)?o.pv:[]; if(o.pv.indexOf(t.dataset.k)<0) o.pv.push(t.dataset.k); o.req=(o.req||[]).filter(function(r){ return r.k!==t.dataset.k; }); }); toast(pname(t.dataset.k)+' darf den Tab jetzt sehen.'); break;
     case 'ctno': ctUpd(t.dataset.id,function(o){ o.req=(o.req||[]).filter(function(r){ return r.k!==t.dataset.k; }); }); break;
+    case 'uxfs': uxSet(t.dataset.k||'',{fs:+t.dataset.v||0}); renderSheet(); break;
+    case 'uxbig': uxSet(t.dataset.k||'',{big:!uxGet(t.dataset.k||'').big}); renderSheet(); break;
+    case 'uxhc': uxSet(t.dataset.k||'',{hc:!uxGet(t.dataset.k||'').hc}); renderSheet(); break;
+    case 'uxfor': S.uxFor=S.uxFor===t.dataset.k?'':t.dataset.k; renderSheet(); break;
     case 'ctabdel': var cdid=t.dataset.id; if(S.ctabDel!==cdid){ S.ctabDel=cdid; renderSheet(); break; } S.ctabDel=''; var L3=(S.ctabs||[]).filter(function(c){ return c.id!==cdid; }); S.ctabs=L3; saveSettings('ctabs',{list:L3}); (S.citems||[]).filter(function(x){ return x.tab===cdid; }).forEach(function(x){ safe(function(){ return S.store.remove('citems',x.id); }); }); renderTabs(); renderSheet(); break;
     case 'citadd': var ci2=$('#citNew'), c2=ctab(); if(ci2&&c2){ var parts=c2.type==='list'?String(ci2.value).split(/[,;\n]+/).map(function(x){ return x.trim(); }).filter(Boolean):[]; if(!parts.length) break; ci2.value=''; var ts2=Date.now(); parts.forEach(function(tx,i){ var nid=S.store.newId(); safe(function(){ return S.store.set('citems',nid,{tab:c2.id,text:tx.slice(0,120),done:false,by:S.me||'',ts:ts2+i}); }); }); } break;
     case 'ntadd': (function(){ var c=ctab(), inp=$('#ntNew'); if(!c||!inp) return; var tt=inp.value.trim().slice(0,60); if(!tt){ inp.focus(); toast('Bitte zuerst eine Überschrift eingeben.'); return; } var id=S.store.newId(); S.ntopic={tab:c.id,id:id}; S.ntDel=''; var ncol=S.ntNewCol||NTCOL[ntTopics(c).length%NTCOL.length][0]; S.ntNewCol=''; safe(function(){ return S.store.set('citems',id,{tab:c.id,kind:'topic',title:tt,text:'',col:ncol,owner:S.me||'',vis:[],notify:[],by:S.me||'',ts:Date.now()}); }).then(function(){ renderCustom(); var ta=$('#citNote'); if(ta) ta.focus(); }); })(); break;
@@ -3973,7 +4012,7 @@ function applyTheme(){
 function boot(){
   S.theme=(['light','dark','auto'].indexOf(lsGet('theme'))>-1)?lsGet('theme'):'light'; applyTheme(); applyWI();
   document.querySelectorAll('[data-ic]').forEach(function(el){ el.innerHTML=ic(el.dataset.ic,+el.dataset.s||20); });
-  renderAll();
+  try{ uxApply(); }catch(e){} renderAll();
   if(window.FP_CONFIG){
     var lg=$('#login'), lm=$('#loginMsg'), lb=$('#loginBtn'), lo=$('#logoutBtn'); lg.hidden=false;
     var onAuth=function(d){ if(!d) return;
