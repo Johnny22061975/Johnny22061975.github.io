@@ -35,6 +35,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .mrow{min-width:0;max-width:100%}.mrow .mt,.mrow .ms{min-width:0;overflow-wrap:anywhere}
 .sh-h{min-width:0}.sh-h h2{min-width:0;overflow-wrap:break-word;hyphens:auto}html.uxz .sh-h h2{font-size:17px}
 html.uxz .chips{flex-wrap:wrap!important;overflow-x:visible!important}
+html.uxz .mrow{flex-wrap:wrap;row-gap:2px}html.uxz .mrow .mt{hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word;flex:1 1 0}html.uxz .mrow>svg,html.uxz .mrow>:last-child:not(.ms):not(.mt){order:2}html.uxz .mrow .ms{order:3;flex:1 0 100%;max-width:none;text-align:left;white-space:normal;padding-left:40px}
 html.uxz .top .status,html.uxz .top .kwt{display:none!important}html.uxz .top .brand{min-width:0;overflow-wrap:anywhere}html.uxz .seg{min-width:0;max-width:100%}html.uxz .seg button{min-width:0;padding-left:8px;padding-right:8px}
 .tabrow{min-width:0;flex-wrap:wrap}.tabrow>span{min-width:0;flex:1 1 120px;overflow-wrap:anywhere}
 .hint,.lbl,p,li,label{overflow-wrap:anywhere}
@@ -998,7 +999,8 @@ function renderNav(){ var nav=$('#nav'); if(!nav) return; var hid=tabHidden();
   applyNav(); paintTabs(); }
 var UXZ=[1,1.15,1.3];
 function uxGet(k){ var r=(S.settingsRows||{})['ux_'+(k||S.me)]; if(r) return {fs:+r.fs||0,big:!!r.big,hc:!!r.hc}; if(!k){ try{ var l=JSON.parse(lsGet('uxl')||'null'); if(l) return {fs:+l.fs||0,big:!!l.big,hc:!!l.hc}; }catch(e){} } return {fs:0,big:false,hc:false}; }
-function uxApply(){ var u=uxGet(), h=document.documentElement; try{ lsSet('uxl',JSON.stringify(u)); }catch(e){} h.classList.toggle('uxbig',u.big); h.classList.toggle('uxhc',u.hc); h.classList.toggle('uxz',u.fs>0); var z=UXZ[u.fs]||1; if(h.style.zoom!==String(z)){ h.style.zoom=z===1?'':String(z); try{ if(S.tab==='map') setTimeout(function(){ try{ mapDraw(); }catch(e){} },200); }catch(e){} } }
+function uxSysBig(){ if(uxSysBig.v!==undefined) return uxSysBig.v; var v=false; try{ var d=document.createElement('span'); d.style.cssText='position:absolute;visibility:hidden;font:100px/1 sans-serif;zoom:1'; d.textContent='M'; document.body.appendChild(d); v=d.getBoundingClientRect().height/(parseFloat(document.documentElement.style.zoom)||1)>118; d.remove(); }catch(e){} uxSysBig.v=v; return v; }
+function uxApply(){ var u=uxGet(), h=document.documentElement; try{ lsSet('uxl',JSON.stringify(u)); }catch(e){} h.classList.toggle('uxbig',u.big); h.classList.toggle('uxhc',u.hc); h.classList.toggle('uxz',u.fs>0||uxSysBig()); var z=UXZ[u.fs]||1; if(h.style.zoom!==String(z)){ h.style.zoom=z===1?'':String(z); try{ if(S.tab==='map') setTimeout(function(){ try{ mapDraw(); }catch(e){} },200); }catch(e){} } }
 function uxSet(k,ch){ k=k||S.me; var u=Object.assign(uxGet(k),ch), o={fs:u.fs,big:u.big,hc:u.hc,ts:Date.now(),by:S.me||''}; if(!k){ try{ lsSet('uxl',JSON.stringify(u)); }catch(e){} uxApply(); return; } S.settingsRows=S.settingsRows||{}; S.settingsRows['ux_'+k]=Object.assign({id:'ux_'+k},o); saveSettings('ux_'+k,o); if(k===S.me) uxApply(); if(k!==S.me) toast(pname(k)+': gespeichert. Gilt sofort auf ihrem bzw. seinem Handy.'); }
 function uxHTML(k){ var u=uxGet(k), ka=k?' data-k="'+esc(k)+'"':'';
   return '<div class="uxbox"><span class="lbl">Schriftgröße</span><div class="chips">'+[['0','Normal'],['1','Groß'],['2','Sehr groß']].map(function(o){ return '<button type="button" class="chip" data-a="uxfs"'+ka+' data-v="'+o[0]+'" aria-pressed="'+(String(u.fs)===o[0])+'">'+o[1]+'</button>'; }).join('')+'</div>'
@@ -2875,7 +2877,7 @@ document.addEventListener('click',function(e){ var t=e.target.closest('[data-a="
 document.addEventListener('change',function(e){ var el=e.target; if(!el||!el.dataset||!el.dataset.hr) return; e.stopImmediatePropagation(); var C=JSON.parse(JSON.stringify(hrCfg())), k=el.dataset.k, c=C[k]=C[k]||{pause:30};
   if(el.dataset.hr==='on') c.on=el.checked; else if(el.dataset.hr==='offcount') c.offcount=el.checked; else if(el.dataset.hr==='pause') c.pause=Math.max(0,Math.min(120,parseInt(el.value,10)||0)); else c.soll=String(el.value||'').slice(0,6);
   hrSave(C); renderSheet(); },true);
-var APPVER='06.12.2026 · 22:34';
+var APPVER='06.12.2026 · 22:47';
 // fb.js immer passend zur App-Version laden (sonst bleibt eine alte fb.js im Zwischenspeicher hängen)
 (function(){ try{ var s=document.createElement('script'); s.type='module'; s.src='fb.js?v='+encodeURIComponent(APPVER); document.head.appendChild(s); }catch(e){} })();
 
