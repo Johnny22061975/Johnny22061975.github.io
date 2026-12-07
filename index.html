@@ -2613,7 +2613,14 @@ var ALCATS=[['F','Frühschicht'],['S','Spätschicht'],['N','Nachtschicht'],['TD'
 function alNat(){ return !!(window.FPNative&&window.FPNative.setAlarms); }
 function alCfg(){ try{ return JSON.parse(String(window.FPNative.alarmCfg()||'{}'))||{}; }catch(e){ return {}; } }
 function alCat(k){ var m=/^sh_.+_\d{4}-\d{2}-\d{2}_([A-Z]+)/.exec(k); return m?m[1]:/^bin_/.test(k)?'bin':/^bd_/.test(k)?'bd':'ev'; }
-function alSync(){ if(!alNat()||!S.events||!natReady()) return; try{ var now=Date.now(), me=S.me&&!isGenName(S.me)?S.me:null;
+// Wecker für jedes Familienmitglied in die Datenbank legen (settings/alplan_<person>).
+// Das Handy der Person holt sie bei der nächsten Benachrichtigung im Hintergrund ab, auch wenn die App zu ist.
+function alItemsFor(k,plan,now){ return plan.filter(function(x){ return x.al&&x.at>now-60000&&x.at<now+8*86400000&&(!x.to.length||x.to.indexOf(k)>-1); }).map(function(x){ return {k:x.k,at:x.at,t:x.t,b:x.b,c:alCat(x.k)}; }).sort(function(a,b){ return a.at-b.at; }).slice(0,40); }
+function alHash(t){ var h=0; for(var i=0;i<t.length;i++){ h=((h<<5)-h+t.charCodeAt(i))|0; } return (h>>>0).toString(36)+'_'+t.length; }
+function alPublish(){ if(!S.store||!S.me||!S.events||!natReady()) return; try{ var now=Date.now(), plan=pushPlan();
+    activePeople().forEach(function(k){ if(isGenName(k)||(S.people[k]&&S.people[k].nophone)) return; var it=alItemsFor(k,plan,now), js=JSON.stringify(it.map(function(x){ return [x.k,x.at,x.t,x.b]; })), h=alHash(js), r=(S.settingsRows||{})['alplan_'+k];
+      if(r&&r.h===h) return; if(!it.length&&!r) return; var o={h:h,items:JSON.stringify(it),ts:now,by:S.me}; S.settingsRows=S.settingsRows||{}; S.settingsRows['alplan_'+k]=Object.assign({id:'alplan_'+k},o); saveSettings('alplan_'+k,o); }); }catch(e){} }
+function alSync(){ try{ alPublish(); }catch(e){} if(!alNat()||!S.events||!natReady()) return; try{ var now=Date.now(), me=S.me&&!isGenName(S.me)?S.me:null;
     var it=me?pushPlan().filter(function(x){ return x.al&&x.at>now-60000&&x.at<now+8*86400000&&(!x.to.length||x.to.indexOf(me)>-1); }).map(function(x){ return {k:x.k,at:x.at,t:x.t,b:x.b,c:alCat(x.k)}; }).sort(function(a,b){ return a.at-b.at; }).slice(0,40):[];
     var p=(typeof WX!=='undefined'&&WX.d&&WX.d.pos)?WX.d.pos:null, js=JSON.stringify({items:it,wx:p?{lat:+(+p.lat).toFixed(3),lon:+(+p.lon).toFixed(3),place:String(WX.d.place||'')}:null,me:me?pname(me):''});
     if(js!==S.alLast){ S.alLast=js; window.FPNative.setAlarms(js); } }catch(e){} }
@@ -2877,7 +2884,7 @@ document.addEventListener('click',function(e){ var t=e.target.closest('[data-a="
 document.addEventListener('change',function(e){ var el=e.target; if(!el||!el.dataset||!el.dataset.hr) return; e.stopImmediatePropagation(); var C=JSON.parse(JSON.stringify(hrCfg())), k=el.dataset.k, c=C[k]=C[k]||{pause:30};
   if(el.dataset.hr==='on') c.on=el.checked; else if(el.dataset.hr==='offcount') c.offcount=el.checked; else if(el.dataset.hr==='pause') c.pause=Math.max(0,Math.min(120,parseInt(el.value,10)||0)); else c.soll=String(el.value||'').slice(0,6);
   hrSave(C); renderSheet(); },true);
-var APPVER='06.12.2026 · 22:47';
+var APPVER='07.12.2026 · 10:57';
 // fb.js immer passend zur App-Version laden (sonst bleibt eine alte fb.js im Zwischenspeicher hängen)
 (function(){ try{ var s=document.createElement('script'); s.type='module'; s.src='fb.js?v='+encodeURIComponent(APPVER); document.head.appendChild(s); }catch(e){} })();
 
