@@ -2467,13 +2467,15 @@ function deletePlan(){
   var raw=plansRaw(); delete raw[S.planForm.k];
   saveSettings('plans',raw).then(function(ok){ if(ok) closeSheet(); });
 }
+function remDefFor(f,k){ var p=remPref(k), who=f.who||[], c=CAT[f.cat]||CAT.sonst; return evGeneral({who:c.all?[]:who})?p.all:who.indexOf(k)>-1?p.own:(p.oth?'notify':'none'); }
+function remTargets(f){ var who=(f.who||[]).filter(function(k){ return S.people[k]&&S.people[k].active&&!isGenName(k); }), c=CAT[f.cat]||CAT.sonst; if(c.all||evGeneral({who:who})) return [S.me]; var L=who.slice(); if(L.indexOf(S.me)<0) L.push(S.me); return L.slice(0,6); }
 function remDefault(f){ var p=remPref(S.me), who=f.who||[], c=CAT[f.cat]||CAT.sonst; return evGeneral({who:c.all?[]:who})?p.all:who.indexOf(S.me)>-1?p.own:(p.oth?'notify':'none'); }
 function moreSum(f){ var a=[]; if(f.recur&&f.recur!=='none') a.push('🔁 '+(RECUR[f.recur]||'')); if(f.remind) a.push('🔔 '+(REMIND[f.remind]||'')); return a.join(' · '); }
 function eventViewHTML(){ var f=S.form, c=CAT[f.cat]||CAT.sonst, ev=S.events.filter(function(x){ return x.id===f.id; })[0]||{}, row=function(l,v){ return v?'<div class="tabrow" style="gap:10px;align-items:flex-start"><span style="flex:0 0 96px;color:var(--ink-2);font-size:14px">'+l+'</span><span style="min-width:0;flex:1">'+v+'</span></div>':''; };
   var dt=WD[weekday(f.occ||f.date)]+', '+dmy(f.occ||f.date)+(f.endDate&&f.recur==='none'?' bis '+WD[weekday(f.endDate)]+', '+dmy(f.endDate):'');
   var tm=f.start?(f.start+(f.end?' – '+f.end:'')+' Uhr'):'ganztägig';
   var who=c.all?'Ganze Familie':(f.who||[]).map(function(k){ return '<span style="color:var(--p-'+k+');font-weight:700">'+esc(pname(k))+'</span>'; }).join(', ');
-  var rm=f.remind?esc(REMIND[f.remind]||'')+(f.remind==='custom'?' · '+esc((REMDAYS[String(f.remDays||0)]||'')+', '+(f.remAt||'08:00')+' Uhr'):'')+(S.me?' · für dich: '+({notify:'🔔 Nachricht',alarm:'⏰ Wecker',both:'🔔 + ⏰ Beides',none:'keine'})[f.rmode||remDefault(f)]:''):'';
+  var rm=f.remind?esc(REMIND[f.remind]||'')+(f.remind==='custom'?' · '+esc((REMDAYS[String(f.remDays||0)]||'')+', '+(f.remAt||'08:00')+' Uhr'):'')+(S.me?remTargets(f).map(function(k){ var m=k===S.me?(f.rmode||remDefault(f)):(((f.remModeAll||{})[k])||remDefFor(f,k)); return '<br>'+(k===S.me?'für dich':'für '+esc(pname(k)))+': '+({notify:'🔔 Nachricht',alarm:'⏰ Wecker',both:'🔔 + ⏰ Beides',none:'keine'})[m]; }).join(''):''):'';
   var ls=Array.isArray(f.lessons)&&f.lessons.length?f.lessons.map(function(l){ return esc((l.start||'')+(l.end?'–'+l.end:'')+' '+(l.subject||'')+(l.room?' ('+l.room+')':'')); }).join('<br>'):'';
   return '<div class="sh-h"><h2>Termin</h2><div class="shr"><button class="icon-btn" data-a="close" aria-label="Schließen">'+ic('x')+'</button></div></div>'
     +'<div class="panel" style="margin:0 0 12px"><div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><span style="font-size:34px;line-height:1">'+((f.emo)||EM[c.k]||'📌')+'</span><div style="min-width:0"><b style="font-size:20px;display:block;word-break:break-word">'+esc(f.title||c.l)+'</b><small style="color:var(--ink-2)">'+esc(c.l)+'</small></div></div>'
@@ -2517,9 +2519,9 @@ function eventSheetHTML(){
     +(f.scope==='one'?'':'<div class="fld"><label class="lbl" for="f-recur">Wiederholen</label><select id="f-recur" data-f="recur">'+opt(RECUR,f.recur)+'</select>'+'</div>')+(f.recur!=='none'?second:'')
     +(c.all?'':'<div class="fld"><span class="lbl">Im Monat sichtbar für</span><div class="seg segtop" role="group"><button type="button" data-a="evvis" data-v="all" aria-pressed="'+(formVis(f)==='all')+'">Alle</button><button type="button" data-a="evvis" data-v="own" aria-pressed="'+(formVis(f)!=='all')+'">Nur '+esc((f.who||[]).map(pname).join(', ')||'ausgewählte Personen')+'</button></div><p class="hint">'+(formVis(f)==='all'?'Steht für alle immer in der Monatsübersicht, z. B. Familienurlaub.':'Steht in der Monatsübersicht nur, wenn die Person oben angetippt ist. Beim Antippen des Tages sieht man ihn immer.')+'</p></div>')
     +'<div class="fld"><label class="lbl" for="f-remind">Erinnerung</label><div class="brem" style="gap:8px"><select id="f-remind" data-f="remind" style="flex:1 1 150px">'+opt(REMIND,f.remind)+'</select>'
-      +(f.remind&&S.me?'<select data-f="rmode" aria-label="Wie erinnern" style="flex:1 1 150px">'+[['','Wie im Menü ('+({notify:'🔔',alarm:'⏰',both:'🔔+⏰',none:'aus'})[remDefault(f)]+')'],['notify','🔔 Nachricht'],['alarm','⏰ Wecker'],['both','🔔 + ⏰ Beides']].map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===(f.rmode||'')?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>':'')+'</div>'
+      +'</div>'+(f.remind&&S.me?remTargets(f).map(function(k){ var cur=k===S.me?(f.rmode||''):(f['rmode_'+k]!==undefined?f['rmode_'+k]:((f.remModeAll||{})[k]||'')); return '<div class="brem"><span style="flex:0 0 auto;min-width:70px;font-weight:700;color:var(--p-'+k+')">'+(k===S.me?'Für dich':'Für '+esc(pname(k)))+'</span><select data-f="'+(k===S.me?'rmode':'rmode_'+k)+'" aria-label="Wie erinnern" style="flex:1 1 150px">'+[['','Wie im Menü ('+({notify:'🔔',alarm:'⏰',both:'🔔+⏰',none:'aus'})[remDefFor(f,k)]+')'],['notify','🔔 Nachricht'],['alarm','⏰ Wecker'],['both','🔔 + ⏰ Beides']].map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'; }).join(''):'')
       +(f.remind==='custom'?'<div class="brem"><select data-f="remDays" aria-label="Wann" style="width:auto">'+opt(REMDAYS,String(f.remDays||0))+'</select><div class="btw">'+timeSelects('remAt',f.remAt||'08:00',true)+'<span>Uhr</span></div></div>':'')
-      +'<p class="hint">'+(f.remind?(S.me?'Nachricht, Wecker oder beides gilt nur für dich. Die anderen werden so erinnert, wie sie es im Menü eingestellt haben.':'Zuerst im Menü unter „Familie“ → „Wer bist du?“ auswählen, wer du bist.'):'Ohne Erinnerung steht der Termin nur im Kalender.')+'</p></div>'
+      +'<p class="hint">'+(f.remind?(S.me?'Pro Person einstellbar: Nachricht, Wecker oder beides. „Wie im Menü“ nimmt die eigene Einstellung der Person. Der Wecker klingelt auf ihrem Handy, auch wenn die App zu ist.':'Zuerst im Menü unter „Familie“ → „Wer bist du?“ auswählen, wer du bist.'):'Ohne Erinnerung steht der Termin nur im Kalender.')+'</p></div>'
     +'</div>':'')
     +lastChangeHTML()
     +(f.msg?'<p class="hint '+esc(f.msgKind)+'" role="alert">'+esc(f.msg)+'</p>':'')
@@ -2897,7 +2899,7 @@ document.addEventListener('click',function(e){ var t=e.target.closest('[data-a="
 document.addEventListener('change',function(e){ var el=e.target; if(!el||!el.dataset||!el.dataset.hr) return; e.stopImmediatePropagation(); var C=JSON.parse(JSON.stringify(hrCfg())), k=el.dataset.k, c=C[k]=C[k]||{pause:30};
   if(el.dataset.hr==='on') c.on=el.checked; else if(el.dataset.hr==='offcount') c.offcount=el.checked; else if(el.dataset.hr==='pause') c.pause=Math.max(0,Math.min(120,parseInt(el.value,10)||0)); else c.soll=String(el.value||'').slice(0,6);
   hrSave(C); renderSheet(); },true);
-var APPVER='07.12.2026 · 11:07';
+var APPVER='07.12.2026 · 16:59';
 // fb.js immer passend zur App-Version laden (sonst bleibt eine alte fb.js im Zwischenspeicher hängen)
 (function(){ try{ var s=document.createElement('script'); s.type='module'; s.src='fb.js?v='+encodeURIComponent(APPVER); document.head.appendChild(s); }catch(e){} })();
 
@@ -3313,7 +3315,7 @@ function saveEvent(){
   if(!c.all&&!f.who.length) return formMsg('Bitte mindestens eine Person wählen.');
   if(f.remind==='hour'&&!f.start) return formMsg('Für „1 Stunde vorher“ brauchst du eine Startzeit.');
   var rec=f.recur!=='none';
-  var obj={title:(f.title||'').trim()||c.l,cat:f.cat,who:c.all?[]:f.who,date:f.date,endDate:(!rec&&f.endDate&&f.endDate>f.date)?f.endDate:'',start:f.start||'',end:f.end||'',recur:f.recur||'none',until:rec?(f.until||''):'',remind:f.remind||'',skip:f.skip||[],vis:c.all?'all':formVis(f),remAt:f.remind==='custom'?(f.remAt||'08:00'):'',remDays:f.remind==='custom'?(+f.remDays||0):0,emo:f.emo||'',alarm:false,alarmBy:(f.alarmBy||[]).filter(function(x){ return x!==S.me; }),remMode:(function(){ var m=JSON.parse(JSON.stringify(f.remModeAll||{})); if(S.me){ delete m[S.me]; if(f.remind&&f.rmode) m[S.me]=f.rmode; } return m; })(),by:S.me||'',ts:Date.now()};
+  var obj={title:(f.title||'').trim()||c.l,cat:f.cat,who:c.all?[]:f.who,date:f.date,endDate:(!rec&&f.endDate&&f.endDate>f.date)?f.endDate:'',start:f.start||'',end:f.end||'',recur:f.recur||'none',until:rec?(f.until||''):'',remind:f.remind||'',skip:f.skip||[],vis:c.all?'all':formVis(f),remAt:f.remind==='custom'?(f.remAt||'08:00'):'',remDays:f.remind==='custom'?(+f.remDays||0):0,emo:f.emo||'',alarm:false,alarmBy:(f.alarmBy||[]).filter(function(x){ return x!==S.me; }),remMode:(function(){ var m=JSON.parse(JSON.stringify(f.remModeAll||{})); if(S.me){ delete m[S.me]; if(f.remind&&f.rmode) m[S.me]=f.rmode; } Object.keys(f).forEach(function(x){ if(/^rmode_/.test(x)){ var k=x.slice(6); if(f[x]) m[k]=f[x]; else delete m[k]; } }); return m; })(),by:S.me||'',ts:Date.now()};
   if(Array.isArray(f.lessons)){ var tl=tidyLessons(f.lessons); obj.lessons=tl; if(tl.length){ obj.start=tl[0].start; obj.end=tl[tl.length-1].end||tl[tl.length-1].start; if(/^Schule: /.test(obj.title)) obj.title=lessonTitle(tl); } }
   if(f.id){ obj.mt=Date.now(); }
   if(f.series&&f.scope==='one'&&f.id){ obj.recur='none'; obj.until=''; obj.skip=[]; var nid=S.store.newId(), sk=(f.skip||[]).concat([f.occ]);
@@ -4066,7 +4068,7 @@ function seeTo(key){ var all=activePeople().filter(function(k){ return !isGenNam
 function pushPlan(){ var out=[], t0=ymd(new Date()), codes={F:'Frühschicht',S:'Spätschicht',N:'Nachtschicht',TD:'Tagdienst',D:'Dienst',X:'Frei',FREI:'Frei'};
   var atMs=function(d,h){ h=/^\d{2}:\d{2}$/.test(h||'')?h:'00:00'; return new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10),+h.slice(0,2),+h.slice(3,5)).getTime(); };
   var add=function(k,d,h,title,body,to,al){ out.push({k:k,at:atMs(d,h),t:String(title||'').slice(0,80),b:String(body||'').slice(0,120),to:(to||[]).slice(),al:!!al}); };
-  var evAdd=function(ev,k,d,h,title,body){ var g=evTo(ev); if(g.n.length) add(k,d,h,title,body,g.n,false); if(g.a.length) add(k+'_a',d,h,title,body,g.a,true); };
+  var evAdd=function(ev,k,d,h,title,body){ k=k+'_'+String(h||'').replace(':',''); var g=evTo(ev); if(g.n.length) add(k,d,h,title,body,g.n,false); if(g.a.length) add(k+'_a',d,h,title,body,g.a,true); };
   for(var i=0;i<14;i++){ (function(t){ var tm=addDays(t,1);
     (S.events||[]).forEach(function(ev){ if(!ev.remind) return; var nm=ev.title||(CAT[ev.cat]||CAT.sonst).l, st=ev.start?' um '+ev.start:'';
       if(ev.remind==='eve'&&occursOn(ev,tm)) evAdd(ev,'ev_'+ev.id+'_'+tm,t,'18:00',nm,'Morgen'+st);
