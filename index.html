@@ -49,6 +49,7 @@ html.uxhc{--ink-2:var(--ink)}html.uxhc .hint,html.uxhc small,html.uxhc .ms{color
 html.uxhc .chip,html.uxhc .btn,html.uxhc .mrow,html.uxhc input,html.uxhc select,html.uxhc textarea{border:2px solid var(--ink)!important}
 html.uxhc body{font-weight:500}
 .uxbox .chips{margin:4px 0 8px}
+.seec{display:flex!important;justify-content:space-between;align-items:center;text-align:left}.seec span{flex:1 1 auto;text-align:left;min-width:0}.seec b{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;margin-left:10px}
 </style>
 </head><body>
 <title>Familien-Planer</title>
@@ -884,6 +885,18 @@ function bdayOn(c,s){ if(!c.bday) return false; var md=c.bday.slice(5); if(s.sli
 function bdayEv(c,s){ var by=+c.bday.slice(0,4), age=by>1000?(+s.slice(0,4)-by):0; return {id:'bd_'+c.id,bday:true,ctId:c.id,title:'🎂 '+c.name+(age>0?' wird '+age:''),cat:'geburtstag',who:(c.owner&&PEOPLE.indexOf(c.owner)>-1)?[c.owner]:[],date:s,start:'',end:'',recur:'none'}; }
 function bdaysOn(s){ return (S.contacts||[]).filter(function(c){ return c.showCal&&c.name&&bdayOn(c,s); }).map(function(c){ return bdayEv(c,s); }); }
 function schoolHidden(ev){ if(ev.cat!=='schule') return false; if(tabOff('school')) return true; if(!((ev.lessons&&ev.lessons.length)||ev.ovOf)) return false; var w=ev.who||[]; return w.length>0&&w.every(function(k){ return S.schoolCal&&S.schoolCal[k]===false; }); }
+var SEEK=[['muell','🗑️ Müll (Kalender, Tab und Erinnerung)'],['school','📚 Schule & Stundenplan'],['ferien','🏖️ Schulferien'],['feier','🎉 Feiertage'],['shOth','⏰ Schichten der anderen'],['evOth','📅 Termine der anderen'],['bd','🎂 Geburtstage & Fristen']];
+function seeP(k){ var r=(S.settingsRows||{})['see_'+k]||{}, o={}; SEEK.forEach(function(x){ o[x[0]]=r[x[0]]!==false; }); return o; }
+function seeMe(key){ if(typeof S==='undefined'||!S.me||isGenName(S.me)) return true; return seeP(S.me)[key]!==false; }
+function calSee(ev){ if(ev.cat==='feiertag') return seeMe('feier'); if(ev.cat==='ferien'||ev.cat==='schulfrei') return seeMe('ferien'); if(ev.bday) return seeMe('bd');
+  var w=ev.who||[]; if(SHIFTCAT[ev.cat]) return !w.length||w.indexOf(S.me)>-1||seeMe('shOth');
+  if(!seeMe('evOth')&&!isAll(ev)&&w.length&&w.indexOf(S.me)<0&&!evGeneral(ev)) return false; return true; }
+function calOn(s){ return eventsOn(s).filter(calSee); }
+function ferOn(s){ return seeMe('ferien')?schoolOn(s):''; }
+function holOn(s){ return seeMe('feier')?holidayOn(s):''; }
+function shOn(k,s){ return (k===S.me||seeMe('shOth'))?shiftOn(k,s):[]; }
+function seeHTML(k){ var p=seeP(k), ka=' data-k="'+esc(k)+'"'; return '<div class="chips" style="flex-direction:column;align-items:stretch">'+SEEK.map(function(x){ return '<button type="button" data-a="seet"'+ka+' data-v="'+x[0]+'" aria-pressed="'+p[x[0]]+'" class="chip seec"><span>'+x[1]+'</span><b>'+(p[x[0]]?'an':'aus')+'</b></button>'; }).join('')+'</div>'; }
+function seeSet(k,key){ var p=seeP(k); p[key]=!p[key]; p.ts=Date.now(); p.by=S.me||''; S.settingsRows=S.settingsRows||{}; S.settingsRows['see_'+k]=Object.assign({id:'see_'+k},p); saveSettings('see_'+k,p); try{ renderAll(); }catch(e){} try{ applyNav(); }catch(e){} if(k!==S.me) toast(pname(k)+': gespeichert.'); }
 function eventsOn(s){
   return S.events.filter(function(ev){ return occursOn(ev,s)&&!schoolHidden(ev); }).concat(bdaysOn(s)).sort(function(a,b){
     var x=a.start||'', y=b.start||''; if(x!==y) return x<y?-1:1;
@@ -895,10 +908,10 @@ function timeLabel(ev){
   if(ev.endDate&&ev.endDate>ev.date&&(ev.recur||'none')==='none') t=(t?t+' · ':'')+'bis '+ev.endDate.slice(8)+'.'+ev.endDate.slice(5,7)+'.';
   return t;
 }
-function binsOn(s){ if(tabOff('muell')) return []; return BINS.filter(function(b){ return binDue(S.muell[b.k],s); }); }
+function binsOn(s){ if(tabOff('muell')||!seeMe('muell')) return []; return BINS.filter(function(b){ return binDue(S.muell[b.k],s); }); }
 function dayInfo(s){
-  var ppl={}, hol=holidayOn(s)||'', fer=tabOff('school')?false:!!schoolOn(s);
-  eventsOn(s).forEach(function(ev){
+  var ppl={}, hol=holOn(s)||'', fer=tabOff('school')?false:!!ferOn(s);
+  calOn(s).forEach(function(ev){
     if(isAll(ev)){ if(ev.cat==='feiertag') hol=hol||ev.title||'Feiertag'; else fer=true; }
     else if(!SHIFTCAT[ev.cat]) (ev.who||[]).forEach(function(k){ ppl[k]=1; });
   });
@@ -984,7 +997,7 @@ function isLand(){ return !!(window.matchMedia&&matchMedia('(orientation: landsc
 function navPos(){ var v=lsGet('navpos'); v=/^(bottom|top|left|right)$/.test(v||'')?v:'bottom'; return v; }
 function navPosEff(){ var v=navPos(); if(isLand()&&(v==='bottom'||v==='top')) return 'right'; return v; }
 function navFold(){ return lsGet('navfold')==='1'; }
-function tabHidden(){ var v=[]; try{ v=JSON.parse(lsGet('tabhide')||'[]'); if(!Array.isArray(v)) v=[]; }catch(e){ v=[]; } if(lsGet('tabmap')!=='1'&&v.indexOf('map')<0) v.push('map'); return v; }
+function tabHidden(){ var v=[]; try{ v=JSON.parse(lsGet('tabhide')||'[]'); if(!Array.isArray(v)) v=[]; }catch(e){ v=[]; } if(lsGet('tabmap')!=='1'&&v.indexOf('map')<0) v.push('map'); try{ if(!seeMe('muell')&&v.indexOf('muell')<0) v.push('muell'); if(!seeMe('school')&&v.indexOf('school')<0) v.push('school'); }catch(e){} return v; }
 function tabOff(k){ return tabHidden().indexOf(k)>-1; }
 function applyNav(){ var b=document.body; if(!b) return; applyLook(); ['nav-bottom','nav-top','nav-left','nav-right','nav-fold','nav-closed','nav-land','nav-calhide'].forEach(function(c){ b.classList.remove(c); });
   var pz=navPosEff(); b.classList.add('nav-'+pz); b.classList.toggle('nav-land',isLand()); if(navFold()){ b.classList.add('nav-fold'); if(!S.navOpen) b.classList.add('nav-closed'); }
@@ -1006,7 +1019,7 @@ function uxHTML(k){ var u=uxGet(k), ka=k?' data-k="'+esc(k)+'"':'';
   return '<div class="uxbox"><span class="lbl">Schriftgröße</span><div class="chips">'+[['0','Normal'],['1','Groß'],['2','Sehr groß']].map(function(o){ return '<button type="button" class="chip" data-a="uxfs"'+ka+' data-v="'+o[0]+'" aria-pressed="'+(String(u.fs)===o[0])+'">'+o[1]+'</button>'; }).join('')+'</div>'
    +'<div class="chips"><button type="button" class="chip" data-a="uxbig"'+ka+' aria-pressed="'+u.big+'">Große Knöpfe</button><button type="button" class="chip" data-a="uxhc"'+ka+' aria-pressed="'+u.hc+'">Starker Kontrast</button></div></div>'; }
 function uxAdmHTML(){ if(!isAdm()) return ''; var ppl=activePeople().filter(function(k){ return !isGenName(k)&&k!==S.me; }); if(!ppl.length) return '';
-  return '<div style="margin-top:10px"><b class="bpt">👓 Gut lesbar für andere</b><p class="hint">Für ältere Familienmitglieder: hier einstellen, ihr Handy übernimmt es sofort.</p><div class="chips">'+ppl.map(function(k){ return '<button type="button" class="chip" style="--pc:var(--p-'+k+')" data-a="uxfor" data-k="'+k+'" aria-pressed="'+(S.uxFor===k)+'"><i class="pd"></i>'+esc(pname(k))+'</button>'; }).join('')+'</div>'+(S.uxFor&&ppl.indexOf(S.uxFor)>-1?uxHTML(S.uxFor):'')+'</div>'; }
+  return '<div style="margin-top:10px"><b class="bpt">👓 Gut lesbar &amp; Anzeige für andere</b><p class="hint">Für Familienmitglieder, die sich nicht um alles kümmern müssen: hier einstellen, ihr Handy übernimmt es sofort.</p><div class="chips">'+ppl.map(function(k){ return '<button type="button" class="chip" style="--pc:var(--p-'+k+')" data-a="uxfor" data-k="'+k+'" aria-pressed="'+(S.uxFor===k)+'"><i class="pd"></i>'+esc(pname(k))+'</button>'; }).join('')+'</div>'+(S.uxFor&&ppl.indexOf(S.uxFor)>-1?uxHTML(S.uxFor)+'<span class="lbl" style="margin-top:8px">Was '+esc(pname(S.uxFor))+' sieht</span>'+seeHTML(S.uxFor):'')+'</div>'; }
 function ctPriv(c){ return !!c&&Array.isArray(c.pv); }
 function ctSees(c){ if(!ctPriv(c)) return true; if(!S.me) return false; if(!c.owner||c.owner===S.me||c.pv.indexOf(S.me)>-1) return true; return isAdm()&&!isAdm(c.owner); }
 function ctName(c){ return ctSees(c)?(ctPriv(c)?'🔒 ':'')+c.name:'🔒 Privater Tab von '+pname(c.owner); }
@@ -1170,8 +1183,8 @@ function ordVis(){ return rowOrder().filter(function(k){ return k==='bins'||(PEO
 function ordBtns(k,sm){ var v=ordVis(), i=v.indexOf(k); if(i<0) return ''; var st=sm||'min-height:42px;padding:0 12px;min-width:0;font-size:17px'; return '<button type="button" class="btn sm" style="'+st+'" data-a="rowmv" data-k="'+k+'" data-n="-1"'+(i===0?' disabled':'')+' aria-label="Nach oben">▲</button><button type="button" class="btn sm" style="'+st+'" data-a="rowmv" data-k="'+k+'" data-n="1"'+(i===v.length-1?' disabled':'')+' aria-label="Nach unten">▼</button>'; }
 function ordRow(){ return '<div class="prow" style="gap:8px;flex-wrap:nowrap;align-items:center"><span style="flex:1;font-weight:600;min-width:0">🗑️ Müllabfuhr</span>'+ordBtns('bins')+'</div>'; }
 function rowOrder(){ var v=[]; if(S.me&&S.rowOrd&&Array.isArray(S.rowOrd[S.me])) v=S.rowOrd[S.me].slice(); else try{ v=JSON.parse(lsGet('roworder')||'[]'); }catch(e){} if(!Array.isArray(v)) v=[]; var all=['bins'].concat(PEOPLE); v=v.filter(function(k){ return all.indexOf(k)>-1; }); all.forEach(function(k){ if(v.indexOf(k)<0) v.push(k); }); return v; }
-function dayCell(s,act,mf){ var d={bins:binsOn(s),it:{},sh:{}}; eventsOn(s).forEach(function(ev){ if(isAll(ev)||SHIFTCAT[ev.cat]) return; var va=evVis(ev); (ev.who||[]).forEach(function(k){ if(act.indexOf(k)>-1&&(va||mf.indexOf(k)>-1)) (d.it[k]=d.it[k]||[]).push(ev); }); });
-  d.sw={}; act.forEach(function(k){ if(mf.indexOf(k)>-1){ var c=shiftOn(k,s); if(c.length) d.sh[k]=c[0]; if(shSwap(k,s)) d.sw[k]=s; } }); return d; }
+function dayCell(s,act,mf){ var d={bins:binsOn(s),it:{},sh:{}}; calOn(s).forEach(function(ev){ if(isAll(ev)||SHIFTCAT[ev.cat]) return; var va=evVis(ev); (ev.who||[]).forEach(function(k){ if(act.indexOf(k)>-1&&(va||mf.indexOf(k)>-1)) (d.it[k]=d.it[k]||[]).push(ev); }); });
+  d.sw={}; act.forEach(function(k){ if(mf.indexOf(k)>-1){ var c=shOn(k,s); if(c.length) d.sh[k]=c[0]; if(shSwap(k,s)) d.sw[k]=s; } }); return d; }
 function usedRows(days,act){ return rowOrder().filter(function(k){ if(k==='bins') return days.some(function(d){ return d.bins.length; }); if(act.indexOf(k)<0) return false; return days.some(function(d){ return d.sh[k]||(d.sw&&d.sw[k])||(d.it[k]&&d.it[k].length); }); }); }
 function rowsHTML(d,rows,withText){ return '<span class="prows">'+rows.map(function(k){ var h='';
     if(k==='bins') h=d.bins.map(function(b){ return '<i class="pb" style="--bc:var(--bin-'+b.k+')"></i>'; }).join('');
@@ -1186,8 +1199,8 @@ function monthHTML(sel,today,act){
   var h='<div class="mgrid" style="--msh:'+(mfN?(shLay()==='row'?Math.ceil(mfN/2):mfN)*19:0)+'px">';
   for(var i=0;i<weeks*7;i++){
     var s=addDays(start,i), inM=(+s.slice(5,7)===m+1), info=dayInfo(s), items=[];
-    eventsOn(s).forEach(function(ev){ if(isAll(ev)||SHIFTCAT[ev.cat]) return; var va=evVis(ev); (ev.who||[]).forEach(function(k){ if(act.indexOf(k)>-1&&(va||mf.indexOf(k)>-1)) items.push({ev:ev,k:k}); }); });
-    var shl=act.filter(function(k){ return mf.indexOf(k)>-1; }).map(function(k){ var cs=shiftOn(k,s); return (cs.length||shSwap(k,s))?shSpan(k,cs[0]||'',s):'<span class="sh ph" aria-hidden="true"></span>'; }).join('');
+    calOn(s).forEach(function(ev){ if(isAll(ev)||SHIFTCAT[ev.cat]) return; var va=evVis(ev); (ev.who||[]).forEach(function(k){ if(act.indexOf(k)>-1&&(va||mf.indexOf(k)>-1)) items.push({ev:ev,k:k}); }); });
+    var shl=act.filter(function(k){ return mf.indexOf(k)>-1; }).map(function(k){ var cs=shOn(k,s); return (cs.length||shSwap(k,s))?shSpan(k,cs[0]||'',s):'<span class="sh ph" aria-hidden="true"></span>'; }).join('');
     var chips=items.slice(0,4).map(function(it){
       var c=CAT[it.ev.cat]||CAT.sonst;
       return '<span class="me" style="--pc:var(--p-'+it.k+')">'+ci(c,12)+'<b>'+esc(it.ev.title||c.l)+'</b></span>';
@@ -1224,7 +1237,7 @@ function renderCal(){ try{ shcApply(); }catch(e){}
       var s=addDays(ws,i), info=dayInfo(s);
       var dots=act.filter(function(k){ return info.ppl[k]; }).map(function(k){ return '<i style="--pc:var(--p-'+k+')"></i>'; }).join('')
         +'';
-      var wsh=act.some(function(k){ return shiftOn(k,s).length; })||act.some(function(k){ var w2=addDays(ws,0); for(var q=0;q<7;q++){ if(shiftOn(k,addDays(w2,q)).length) return true; } return false; })?'<span class="wsh">'+act.map(function(k){ var cs=shiftOn(k,s); return cs.length?'<span class="sh" data-k="'+k+'" data-c="'+esc(cs[0])+'" style="--pc:var(--p-'+k+')">'+esc(cs[0])+'</span>':'<span class="sh ph" aria-hidden="true"></span>'; }).join('')+'</span>':'';
+      var wsh=act.some(function(k){ return shOn(k,s).length; })||act.some(function(k){ var w2=addDays(ws,0); for(var q=0;q<7;q++){ if(shOn(k,addDays(w2,q)).length) return true; } return false; })?'<span class="wsh">'+act.map(function(k){ var cs=shOn(k,s); return cs.length?'<span class="sh" data-k="'+k+'" data-c="'+esc(cs[0])+'" style="--pc:var(--p-'+k+')">'+esc(cs[0])+'</span>':'<span class="sh ph" aria-hidden="true"></span>'; }).join('')+'</span>':'';
       dots=dots
         +info.bins.map(function(b){ return '<i class="b" style="--bc:var(--bin-'+b.k+')"></i>'; }).join('');
       wk+='<button class="day'+(s===sel?' sel':'')+(s===today?' today':'')+(info.hol?' hol':'')+(info.fer?' fer':'')+'" data-a="pick" data-d="'+s+'" aria-pressed="'+(s===sel)+'" aria-label="'+WD[i]+' '+(+s.slice(8))+'.'+s.slice(5,7)+'.'+(info.hol?', '+esc(info.hol):'')+'">'
@@ -1235,9 +1248,9 @@ function renderCal(){ try{ shcApply(); }catch(e){}
     $('#month').innerHTML=monthFilterHTML(act)+monthHTML(sel,today,act);
   }
   // Feiertage, Ferien, Tonnen
-  var evs=eventsOn(sel), ban='', hol=holidayOn(sel);
+  var evs=calOn(sel), ban='', hol=holOn(sel);
   if(hol) ban+='<span class="ban">'+ic('flag',16)+esc(hol)+'</span>';
-  if(schoolOn(sel)) ban+='<span class="ban sch">'+ic('umbrella',16)+esc(schoolOn(sel))+' Hessen</span>';
+  if(ferOn(sel)) ban+='<span class="ban sch">'+ic('umbrella',16)+esc(ferOn(sel))+' Hessen</span>';
   evs.filter(isAll).forEach(function(ev){
     var c=CAT[ev.cat], t=timeLabel(ev);
     ban+='<button class="ban" data-a="edit" data-id="'+esc(ev.id)+'">'+ci(c,16,ev)+esc(ev.title||c.l)+(t?' · '+esc(t):'')+'</button>';
@@ -1255,7 +1268,7 @@ function renderCal(){ try{ shcApply(); }catch(e){}
   var bf=$('#brandft'); if(bf) bf.hidden=(S.view!=='month');
   var wo=$('#wkov'); if(wo){ if(S.view!=='week'){ wo.innerHTML=''; } else { var ws2=addDays(sel,-weekday(sel)), wh='';
     act.forEach(function(k){ var rows='', cnt=0;
-      for(var q=0;q<7;q++){ var ds=addDays(ws2,q), my=eventsOn(ds).filter(function(ev){ return !isAll(ev)&&!/^(frueh|tag|spaet|nacht|wende|muell)$/.test(ev.cat)&&(ev.who||[]).indexOf(k)>-1; });
+      for(var q=0;q<7;q++){ var ds=addDays(ws2,q), my=calOn(ds).filter(function(ev){ return !isAll(ev)&&!/^(frueh|tag|spaet|nacht|wende|muell)$/.test(ev.cat)&&(ev.who||[]).indexOf(k)>-1; });
         if(!my.length) continue; cnt+=my.length; rows+='<div class="wkd">'+WD[q]+', '+(+ds.slice(8))+'.'+ds.slice(5,7)+'.</div>'+my.map(function(ev){ return evCard(ev,k).replace('data-a="edit"','data-a="edit" data-d="'+ds+'"'); }).join(''); }
       wh+='<div class="wkp" style="--pc:var(--p-'+k+')"><h3>'+esc(pname(k))+'</h3>'+(cnt?rows:'<div class="wkn">'+(S.loaded.events?'Keine Termine in dieser Woche':'Lädt …')+'</div>')+'</div>'; });
     wo.innerHTML='<h2 class="wkh">Termine der Woche</h2>'+wh; } }
@@ -2884,7 +2897,7 @@ document.addEventListener('click',function(e){ var t=e.target.closest('[data-a="
 document.addEventListener('change',function(e){ var el=e.target; if(!el||!el.dataset||!el.dataset.hr) return; e.stopImmediatePropagation(); var C=JSON.parse(JSON.stringify(hrCfg())), k=el.dataset.k, c=C[k]=C[k]||{pause:30};
   if(el.dataset.hr==='on') c.on=el.checked; else if(el.dataset.hr==='offcount') c.offcount=el.checked; else if(el.dataset.hr==='pause') c.pause=Math.max(0,Math.min(120,parseInt(el.value,10)||0)); else c.soll=String(el.value||'').slice(0,6);
   hrSave(C); renderSheet(); },true);
-var APPVER='07.12.2026 · 10:57';
+var APPVER='07.12.2026 · 11:07';
 // fb.js immer passend zur App-Version laden (sonst bleibt eine alte fb.js im Zwischenspeicher hängen)
 (function(){ try{ var s=document.createElement('script'); s.type='module'; s.src='fb.js?v='+encodeURIComponent(APPVER); document.head.appendChild(s); }catch(e){} })();
 
@@ -3212,6 +3225,7 @@ function settingsSheetHTML(){
   var langBlock=pg!=='familie'?'':'<div class="fld"><span class="lbl">Sprache</span><div class="chips" data-noi18n>'+(window.FP_LANGS||[]).map(function(o){ return '<button type="button" class="chip" data-a="lang" data-v="'+o[0]+'" aria-pressed="'+(window.FP_LANG===o[0])+'">'+o[1]+'</button>'; }).join('')+'</div><p class="hint">Gilt nur für dieses Gerät. Eigene Einträge wie Termine und Nachrichten werden nicht übersetzt.</p></div>';
   var meBlock=pg==='familie'?meBlockHTML():'';
   if(lockable) body='<div class="lockrow"><button type="button" class="btn sm'+(locked?'':' pri')+'" data-a="lookedit" data-v="'+(locked?'1':'')+'" aria-label="'+(locked?'Einstellungen ändern':'Speichern und sperren')+'">'+(locked?'Ändern':'Speichern')+'</button></div><fieldset class="lockfs"'+(locked?' disabled':'')+'>'+body+'</fieldset>';
+  if(pg==='familie'&&S.me&&!isGenName(S.me)) body+='<div class="panel" style="margin:12px 0"><b class="bpt">👀 Was ich sehen möchte</b><p class="hint">Schalte aus, was dich nicht betrifft. Gilt nur für dich, die anderen sehen weiter alles.</p>'+seeHTML(S.me)+'</div>';
   if(pg==='darst') body='<div class="panel" style="margin:0 0 12px"><b class="bpt">👓 Gut lesbar</b><p class="hint">Größere Schrift, größere Knöpfe und kräftigere Farben. Gilt für dein Handy. Auch mit großer Schrift passt alles auf den Bildschirm.</p>'+uxHTML('')+'</div>'+body;
   if(meBlock) body=langBlock+meBlock+adminHTML()+remPrefHTML()+alarmRowHTML()+body;
   return shHead(title)+body;
@@ -3263,14 +3277,14 @@ function openEvent(ev){
   renderSheet();
 }
 function daySheetHTML(){
-  var s=S.sel, d=parse(s), evs=eventsOn(s), act=activePeople(), hol=holidayOn(s), sc=schoolOn(s), bins=binsOn(s), any=false, ban='', cols='';
+  var s=S.sel, d=parse(s), evs=calOn(s), act=activePeople(), hol=holOn(s), sc=ferOn(s), bins=binsOn(s), any=false, ban='', cols='';
   var title=new Intl.DateTimeFormat('de-DE',{weekday:'long',day:'numeric',month:'long'}).format(d);
   if(hol){ ban+='<span class="ban">'+ic('flag',16)+esc(hol)+'</span>'; any=true; }
   if(sc){ ban+='<span class="ban sch">'+ic('umbrella',16)+esc(sc)+' Hessen</span>'; any=true; }
   evs.filter(isAll).forEach(function(ev){ var c=CAT[ev.cat], t=timeLabel(ev); any=true; ban+='<button class="ban" data-a="edit" data-id="'+esc(ev.id)+'">'+ci(c,16,ev)+esc(ev.title||c.l)+(t?' · '+esc(t):'')+'</button>'; });
   bins.forEach(function(b){ any=true; ban+='<span class="ban bin"><i class="sq" style="--bc:var(--bin-'+b.k+')"></i>'+esc(b.l)+' wird abgeholt</span>'; });
   act.forEach(function(k){
-    var sc2=shiftOn(k,s);
+    var sc2=shOn(k,s);
     if(sc2.length){ any=true; var tm2=shiftTimes(k,s), tt=(tm2.a&&tm2.b)?' · '+tm2.a+'–'+tm2.b:''; ban+='<button type="button" class="ban" data-a="shiftopen" aria-label="Schicht ändern">'+esc(pname(k))+': '+esc(sc2.join(' '))+esc(tt)+' ✎</button>'; }
     var mine=evs.filter(function(ev){ return !isAll(ev)&&(ev.who||[]).indexOf(k)>-1; });
     if(!mine.length) return;
@@ -3435,6 +3449,7 @@ document.addEventListener('click',function(e){
     case 'uxfs': uxSet(t.dataset.k||'',{fs:+t.dataset.v||0}); renderSheet(); break;
     case 'uxbig': uxSet(t.dataset.k||'',{big:!uxGet(t.dataset.k||'').big}); renderSheet(); break;
     case 'uxhc': uxSet(t.dataset.k||'',{hc:!uxGet(t.dataset.k||'').hc}); renderSheet(); break;
+    case 'seet': seeSet(t.dataset.k,t.dataset.v); renderSheet(); break;
     case 'uxfor': S.uxFor=S.uxFor===t.dataset.k?'':t.dataset.k; renderSheet(); break;
     case 'ctabdel': var cdid=t.dataset.id; if(S.ctabDel!==cdid){ S.ctabDel=cdid; renderSheet(); break; } S.ctabDel=''; var L3=(S.ctabs||[]).filter(function(c){ return c.id!==cdid; }); S.ctabs=L3; saveSettings('ctabs',{list:L3}); (S.citems||[]).filter(function(x){ return x.tab===cdid; }).forEach(function(x){ safe(function(){ return S.store.remove('citems',x.id); }); }); renderTabs(); renderSheet(); break;
     case 'citadd': var ci2=$('#citNew'), c2=ctab(); if(ci2&&c2){ var parts=c2.type==='list'?String(ci2.value).split(/[,;\n]+/).map(function(x){ return x.trim(); }).filter(Boolean):[]; if(!parts.length) break; ci2.value=''; var ts2=Date.now(); parts.forEach(function(tx,i){ var nid=S.store.newId(); safe(function(){ return S.store.set('citems',nid,{tab:c2.id,text:tx.slice(0,120),done:false,by:S.me||'',ts:ts2+i}); }); }); } break;
@@ -4047,6 +4062,7 @@ function boot(){
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 
 /* ---------- Benachrichtigungen (GitHub-Version) ---------- */
+function seeTo(key){ var all=activePeople().filter(function(k){ return !isGenName(k); }), w=all.filter(function(k){ return seeP(k)[key]!==false; }); return w.length===all.length?[]:(w.length?w:['__niemand']); }
 function pushPlan(){ var out=[], t0=ymd(new Date()), codes={F:'Frühschicht',S:'Spätschicht',N:'Nachtschicht',TD:'Tagdienst',D:'Dienst',X:'Frei',FREI:'Frei'};
   var atMs=function(d,h){ h=/^\d{2}:\d{2}$/.test(h||'')?h:'00:00'; return new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10),+h.slice(0,2),+h.slice(3,5)).getTime(); };
   var add=function(k,d,h,title,body,to,al){ out.push({k:k,at:atMs(d,h),t:String(title||'').slice(0,80),b:String(body||'').slice(0,120),to:(to||[]).slice(),al:!!al}); };
@@ -4057,8 +4073,8 @@ function pushPlan(){ var out=[], t0=ymd(new Date()), codes={F:'Frühschicht',S:'
       if(ev.remind==='morning'&&occursOn(ev,t)) evAdd(ev,'ev_'+ev.id+'_'+t,t,'07:00',nm,'Heute'+st);
       if(ev.remind==='hour'&&ev.start&&occursOn(ev,t)){ var mm=(+ev.start.slice(0,2))*60+(+ev.start.slice(3))-60; if(mm>=0) evAdd(ev,'ev_'+ev.id+'_'+t,t,pad(Math.floor(mm/60))+':'+pad(mm%60),nm,'In 1 Stunde, um '+ev.start); }
       if(ev.remind==='custom'){ var od=addDays(t,+ev.remDays||0); if(occursOn(ev,od)) evAdd(ev,'ev_'+ev.id+'_'+od,t,ev.remAt||'08:00',nm,(+ev.remDays?WD[weekday(od)]+', '+dmy(od):'Heute')+st); } });
-    setList('fristen').forEach(function(x){ var r=+x.rem||0; if(addDays(t,r)===x.date&&r>0) add('fr_'+x.id+'_'+t,t,'09:00','⏳ '+x.title,'Läuft ab am '+WD[weekday(x.date)]+', '+dmy(x.date)+' (in '+r+' Tagen)',[],false); if(t===x.date) add('fr_'+x.id+'_'+t,t,'09:00','⏳ '+x.title,'Läuft heute ab',[],false); if(t===t0){ var dl=Math.round((parse(x.date)-parse(t0))/86400000); if(dl>0&&dl<r) add('fr_'+x.id+'_spaet_'+x.date,t,'18:00','⏳ '+x.title,'Läuft ab am '+WD[weekday(x.date)]+', '+dmy(x.date)+' (in '+dl+' Tagen)',[],false); } });
-    BINS.forEach(function(b){ var c=S.muell&&S.muell[b.k]; if(c&&c.remind&&binDue(c,tm)) add('bin_'+b.k+'_'+tm,t,binTime(b.k),b.l+' rausstellen',b.s+' · Abholung morgen',[],!!c.alarm); });
+    setList('fristen').forEach(function(x){ var r=+x.rem||0; if(addDays(t,r)===x.date&&r>0) add('fr_'+x.id+'_'+t,t,'09:00','⏳ '+x.title,'Läuft ab am '+WD[weekday(x.date)]+', '+dmy(x.date)+' (in '+r+' Tagen)',seeTo('bd'),false); if(t===x.date) add('fr_'+x.id+'_'+t,t,'09:00','⏳ '+x.title,'Läuft heute ab',seeTo('bd'),false); if(t===t0){ var dl=Math.round((parse(x.date)-parse(t0))/86400000); if(dl>0&&dl<r) add('fr_'+x.id+'_spaet_'+x.date,t,'18:00','⏳ '+x.title,'Läuft ab am '+WD[weekday(x.date)]+', '+dmy(x.date)+' (in '+dl+' Tagen)',seeTo('bd'),false); } });
+    BINS.forEach(function(b){ var c=S.muell&&S.muell[b.k]; if(c&&c.remind&&binDue(c,tm)) add('bin_'+b.k+'_'+tm,t,binTime(b.k),b.l+' rausstellen',b.s+' · Abholung morgen',seeTo('muell'),!!c.alarm); });
     (S.contacts||[]).forEach(function(c){ if(!c.bday||!c.remind||!c.name) return; var lim={day:0,d1:1,d3:3,d7:7}[c.remind]; if(lim===undefined) return; var nb=addDays(t,lim); if(bdayNext(c,t)!==nb) return; add('bd_'+c.id+'_'+nb,t,c.remAt||'09:00','🎂 '+c.name,lim?'Geburtstag am '+dmy(nb):'Hat heute Geburtstag',PEOPLE.indexOf(c.owner)>-1?[c.owner]:[],!!c.alarm); });
     PEOPLE.forEach(function(k){ var A=(S.alarms||{})[k]; if(!A||!hasShAlarm(k)) return; var sc=shiftOn(k,t)[0], a=sc&&A[sc]; if(a&&a.on){ var md=remPref(k).sh, ta=shiftTimes(k,t).a, sk='sh_'+k+'_'+t+'_'+sc, stt='⏰ '+(codes[sc]||'Schicht'), sb='Heute'+(ta?' ab '+ta:''); if(md==='none') return; if(md!=='notify') add(sk,t,a.t||'05:00',stt,sb,[k],true); if(md==='notify'||md==='both') add(sk+(md==='both'?'_n':''),t,a.t||'05:00',stt,sb,[k],false); } });
   })(addDays(t0,i)); }
